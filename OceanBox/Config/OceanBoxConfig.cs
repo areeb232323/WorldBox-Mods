@@ -24,6 +24,7 @@ namespace OceanBox.Config
         // Economy
         public float FishingFoodBonus { get; set; } = 5f;
         public float TradeGoldBonus { get; set; } = 10f;
+        public float TradeGoldPerTile { get; set; } = 0.1f;
         public bool OverfishingEnabled { get; set; } = true;
 
         // Performance

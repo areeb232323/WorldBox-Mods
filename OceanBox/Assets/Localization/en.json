@@ -1,0 +1,39 @@
+{
+  "oceanbox_mod_name": "OceanBox",
+  "oceanbox_mod_description": "Transforms WorldBox oceans into living ecosystems with naval warfare, fishing economy, trade routes, and sea monsters.",
+
+  "oceanbox_power_tsunami": "Tsunami",
+  "oceanbox_power_tsunami_desc": "Unleash a devastating tidal wave that floods coastal areas.",
+  "oceanbox_power_whirlpool": "Whirlpool",
+  "oceanbox_power_whirlpool_desc": "Create a swirling vortex that pulls in ships and creatures.",
+  "oceanbox_power_summon_kraken": "Summon Kraken",
+  "oceanbox_power_summon_kraken_desc": "Call forth a mighty Kraken from the deep ocean.",
+  "oceanbox_power_raise_seafloor": "Raise Sea Floor",
+  "oceanbox_power_raise_seafloor_desc": "Push the ocean floor upward, creating shallows or new islands.",
+  "oceanbox_power_lower_seafloor": "Lower Sea Floor",
+  "oceanbox_power_lower_seafloor_desc": "Sink the ocean floor deeper, creating trenches.",
+
+  "oceanbox_ship_fishing_boat": "Fishing Boat",
+  "oceanbox_ship_trade_ship": "Trade Ship",
+  "oceanbox_ship_warship": "Warship",
+  "oceanbox_ship_pirate_ship": "Pirate Ship",
+
+  "oceanbox_creature_fish_school": "Fish School",
+  "oceanbox_creature_whale": "Whale",
+  "oceanbox_creature_shark": "Shark",
+  "oceanbox_creature_kraken": "Kraken",
+
+  "oceanbox_zone_shallow_coastal": "Shallow Coastal",
+  "oceanbox_zone_open_ocean": "Open Ocean",
+  "oceanbox_zone_deep_ocean": "Deep Ocean",
+  "oceanbox_zone_coral_reef": "Coral Reef",
+  "oceanbox_zone_kelp_forest": "Kelp Forest",
+  "oceanbox_zone_volcanic_vent": "Volcanic Vent",
+  "oceanbox_zone_ice_sheet": "Ice Sheet",
+
+  "oceanbox_ui_tab": "Ocean",
+  "oceanbox_ui_trade_overlay": "Show Trade Routes",
+  "oceanbox_ui_stats_fish": "Fish Schools: {0}",
+  "oceanbox_ui_stats_ships": "Ships: {0}",
+  "oceanbox_ui_stats_pirates": "Pirates: {0}"
+}
