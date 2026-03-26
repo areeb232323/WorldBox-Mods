@@ -1,0 +1,41 @@
+[h1]WorldForge — Procedural Map Generator[/h1]
+[b]Generate unique, realistic worlds with a single click.[/b]
+
+The first-ever procedural map generator for WorldBox. Create worlds with customizable terrain, biomes, rivers, and mountain ranges using advanced algorithms.
+
+[h2]Features[/h2]
+[list]
+[*] Realistic terrain generation using Perlin noise and fractal Brownian motion
+[*] Plate tectonics-inspired continent shapes with organic coastlines
+[*] Biome classification based on temperature and moisture (Whittaker diagram)
+[*] River systems that flow from mountains to sea with drainage basin merging
+[*] Mountain chains along tectonic plate boundaries
+[*] 6 presets: Earth-like, Archipelago, Pangaea, Ring World, Fjords, Desert Planet
+[*] Custom sliders: world size, ocean ratio, mountains, rivers, biomes, continents
+[*] Seed-based generation for reproducible and shareable worlds
+[*] Real-time minimap preview before committing
+[*] Optional civilization auto-placement at strategic locations
+[/list]
+
+[h2]How to Use[/h2]
+[list]
+[*] Open the god powers panel
+[*] Click the WorldForge tab
+[*] Choose a preset or customize parameters
+[*] Click "Preview" to see the world before generating
+[*] Click "Generate" to create your world
+[/list]
+
+[h2]Requirements[/h2]
+[list]
+[*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3080294469]NeoModLoader[/url]
+[/list]
+
+[h2]Links[/h2]
+[list]
+[*] [url=https://github.com/Aymaan/WorldBoxMods]Source Code (GitHub)[/url]
+[*] Companion mod: OceanBox (Naval & Ocean Content)
+[/list]
+
+[h2]Technical Details[/h2]
+For developers and CS enthusiasts: this mod implements Perlin noise with fBm, Voronoi tessellation, cellular automata, Poisson disk sampling, and flow field simulation. Full architecture documentation and source code available on GitHub.

@@ -1,0 +1,8 @@
+{
+  "name": "OceanBox",
+  "author": "Aymaan",
+  "version": "0.1.0",
+  "description": "Naval warfare, sea creatures, maritime trade, and ocean biomes for WorldBox. Transform empty oceans into living ecosystems.",
+  "iconPath": "icon.png",
+  "targetGameBuild": 719
+}

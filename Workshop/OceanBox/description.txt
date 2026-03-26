@@ -1,0 +1,35 @@
+[h1]OceanBox — Naval Warfare & Ocean Life[/h1]
+[b]Transform WorldBox's empty oceans into living, breathing ecosystems.[/b]
+
+The most-requested feature in the WorldBox community, finally realized. OceanBox adds sea creatures, naval warfare, maritime trade, and ocean god powers.
+
+[h2]Features[/h2]
+[list]
+[*] Sea creatures: whales, sharks, fish schools, and the fearsome Kraken boss
+[*] Ships: fishing boats, trade vessels, warships, and pirate raiders
+[*] Maritime economy: trade routes and fishing boost your coastal cities
+[*] Naval warfare: ship combat, pirate raids, and port blockades
+[*] Ocean biomes: coral reefs, deep trenches, kelp forests
+[*] God powers: tsunamis, whirlpools, sea monster summon, and sea floor terraforming
+[/list]
+
+[h2]How It Works[/h2]
+[list]
+[*] Coastal cities automatically build docks and send fishing boats
+[*] Allied coastal cities establish trade routes for mutual economic benefit
+[*] Pirates emerge from hidden coves to raid trade ships and coastal towns
+[*] Kingdoms build warships to defend their waters and project naval power
+[*] Sea creatures roam the oceans with realistic AI behaviors
+[*] Use god powers from the OceanBox tab to shape the seas
+[/list]
+
+[h2]Requirements[/h2]
+[list]
+[*] [url=https://steamcommunity.com/sharedfiles/filedetails/?id=3080294469]NeoModLoader[/url]
+[/list]
+
+[h2]Links[/h2]
+[list]
+[*] [url=https://github.com/Aymaan/WorldBoxMods]Source Code (GitHub)[/url]
+[*] Companion mod: WorldForge (Procedural Map Generator)
+[/list]

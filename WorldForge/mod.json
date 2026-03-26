@@ -1,0 +1,8 @@
+{
+  "name": "WorldForge",
+  "author": "Aymaan",
+  "version": "0.1.0",
+  "description": "Procedural map generator with Perlin noise terrain, biome placement, river systems, and mountain chains. Create unique worlds with customizable parameters.",
+  "iconPath": "icon.png",
+  "targetGameBuild": 719
+}

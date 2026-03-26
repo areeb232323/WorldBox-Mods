@@ -1,0 +1,7 @@
+v0.1.0 - Initial Release
+- Procedural terrain generation with Perlin noise
+- Continent shaping with plate tectonics simulation
+- Biome classification using Whittaker diagram
+- River generation with drainage basins
+- Mountain chains along plate boundaries
+- 3 presets: Earth-like, Archipelago, Pangaea

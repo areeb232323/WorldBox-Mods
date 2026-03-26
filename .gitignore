@@ -1,0 +1,36 @@
+# Build outputs
+bin/
+obj/
+[Dd]ebug/
+[Rr]elease/
+*.dll
+*.exe
+*.pdb
+*.cache
+
+# IDE
+.vs/
+.vscode/
+*.suo
+*.user
+*.sln.docstates
+*.csproj.user
+.idea/
+
+# NuGet
+packages/
+*.nupkg
+
+# OS
+Thumbs.db
+.DS_Store
+desktop.ini
+
+# Unity
+Library/
+Temp/
+*.unitypackage
+
+# Project-specific
+*.pdf
+GameReferences/

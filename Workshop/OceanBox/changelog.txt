@@ -1,0 +1,5 @@
+v0.1.0 - Initial Release
+- Sea creatures: fish schools, whales, sharks
+- Ship system: fishing boats, trade ships
+- Coastal city detection
+- Ocean pathfinding (A*)
