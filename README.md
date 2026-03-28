@@ -77,7 +77,7 @@ Continent Centers (Poisson Disk) → Voronoi Tessellation → Heightmap (fBm)
 ### Build
 ```bash
 # Clone the repository
-git clone https://github.com/Aymaan/WorldBoxMods.git
+git clone https://github.com/areeb232323/WorldBox-Mods.git
 cd WorldBoxMods
 
 # Build all projects
@@ -129,12 +129,12 @@ WorldBox runs on modest hardware, so all per-tick systems (creature AI, ship pat
 - [x] Heightmap and continent generation
 - [x] Biome classification (Whittaker diagram)
 - [x] River generation (drainage basins)
-- [ ] WorldForge UI (generator window, preview, presets)
-- [ ] WorldBox tile mapping integration
-- [ ] OceanBox sea creatures and AI
-- [ ] Ship system and pathfinding
-- [ ] Maritime trade and fishing economy
-- [ ] Naval warfare and god powers
+- [x] WorldForge UI (generator window, preview, presets)
+- [x] WorldBox tile mapping integration
+- [x] OceanBox sea creatures and AI
+- [x] Ship system and pathfinding
+- [x] Maritime trade and fishing economy
+- [x] Naval warfare and god powers
 - [ ] Steam Workshop publication
 
 ## License
