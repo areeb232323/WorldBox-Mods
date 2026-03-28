@@ -69,9 +69,11 @@ namespace WorldForge.Core
         }
 
         /// <summary>
-        /// Generates a moisture map using Perlin noise with a bonus for proximity to water.
+        /// Generates a moisture map using wind sweep with orographic precipitation and rain shadow.
+        /// Prevailing wind carries moisture from oceans; mountains cause orographic lift on the
+        /// windward side (high precipitation) and rain shadow on the leeward side (dry).
         /// </summary>
-        /// <param name="heightmap">Terrain heightmap for determining water proximity</param>
+        /// <param name="heightmap">Terrain heightmap for determining water proximity and elevation</param>
         public float[,] GenerateMoistureMap(float[,] heightmap)
         {
             int width = _config.Width;
@@ -82,16 +84,139 @@ namespace WorldForge.Core
             // Pre-compute water proximity bonus using distance transform approximation
             var waterProximity = ComputeWaterProximity(heightmap, seaLevel, maxDistance: 30);
 
+            // Base moisture from noise + water proximity
             for (int x = 0; x < width; x++)
             {
                 for (int y = 0; y < height; y++)
                 {
                     float noise = _moistureNoise.FBm(x, y, 4, 0.5f, 2f, 0.012f);
-                    float moisture = (noise + 1f) * 0.5f; // Normalize to [0, 1]
-                    moisture += waterProximity[x, y] * 0.3f; // Water proximity bonus
-                    moistureMap[x, y] = MathUtils.Clamp01(moisture + _config.MoistureBias);
+                    float moisture = (noise + 1f) * 0.5f;
+                    moisture += waterProximity[x, y] * 0.3f;
+                    moistureMap[x, y] = MathUtils.Clamp01(moisture);
                 }
             }
+
+            // Wind sweep pass: simulate prevailing wind carrying moisture across the map
+            // Wind direction in radians (config is degrees: 180 = west-to-east)
+            float windRad = _config.WindDirection * (float)Math.PI / 180f;
+            float windDX = (float)Math.Cos(windRad); // Direction wind blows FROM
+            float windDY = (float)Math.Sin(windRad);
+
+            // Determine sweep order based on wind direction
+            // We sweep in the direction the wind is GOING (opposite of where it blows from)
+            int startX = windDX >= 0 ? 0 : width - 1;
+            int endX = windDX >= 0 ? width : -1;
+            int stepX = windDX >= 0 ? 1 : -1;
+            int startY = windDY >= 0 ? 0 : height - 1;
+            int endY = windDY >= 0 ? height : -1;
+            int stepY = windDY >= 0 ? 1 : -1;
+
+            // Wind sweep: primarily along X axis (prevailing wind), with Y influence
+            float decay = _config.WindMoistureDecay;
+            float liftStrength = _config.OrographicLiftStrength;
+            float shadowStrength = _config.RainShadowStrength;
+
+            // Carry moisture along the dominant wind axis
+            bool primaryX = Math.Abs(windDX) >= Math.Abs(windDY);
+
+            if (primaryX)
+            {
+                // Sweep columns in wind direction
+                for (int y = 0; y != endY; y += stepY)
+                {
+                    float carriedMoisture = 0f;
+                    for (int x = startX; x != endX; x += stepX)
+                    {
+                        float elevation = heightmap[x, y];
+                        bool isWater = elevation <= seaLevel;
+
+                        if (isWater)
+                        {
+                            // Ocean tiles replenish carried moisture
+                            carriedMoisture = Math.Max(carriedMoisture, 0.85f);
+                            carriedMoisture = Math.Min(carriedMoisture + 0.1f, 1f);
+                        }
+                        else
+                        {
+                            // Check for elevation gradient (is this tile higher than previous?)
+                            int prevX = x - stepX;
+                            if (prevX >= 0 && prevX < width)
+                            {
+                                float elevChange = elevation - heightmap[prevX, y];
+
+                                if (elevChange > 0.02f)
+                                {
+                                    // Windward slope: orographic lift dumps moisture
+                                    float liftDump = elevChange * liftStrength * carriedMoisture * 3f;
+                                    moistureMap[x, y] = MathUtils.Clamp01(moistureMap[x, y] + liftDump);
+                                    carriedMoisture = Math.Max(0f, carriedMoisture - liftDump * 0.8f);
+                                }
+                                else if (elevChange < -0.02f)
+                                {
+                                    // Leeward slope: rain shadow reduces moisture
+                                    float shadowReduction = Math.Abs(elevChange) * shadowStrength;
+                                    moistureMap[x, y] *= MathUtils.Clamp01(1f - shadowReduction);
+                                }
+                            }
+
+                            // Add carried moisture contribution to this cell
+                            moistureMap[x, y] = MathUtils.Clamp01(
+                                moistureMap[x, y] + carriedMoisture * 0.15f);
+
+                            // Decay moisture over land
+                            carriedMoisture = Math.Max(0f, carriedMoisture - decay);
+                        }
+                    }
+                }
+            }
+            else
+            {
+                // Sweep rows in wind direction (for N/S prevailing winds)
+                for (int x = 0; x != endX; x += stepX)
+                {
+                    float carriedMoisture = 0f;
+                    for (int y = startY; y != endY; y += stepY)
+                    {
+                        float elevation = heightmap[x, y];
+                        bool isWater = elevation <= seaLevel;
+
+                        if (isWater)
+                        {
+                            carriedMoisture = Math.Max(carriedMoisture, 0.85f);
+                            carriedMoisture = Math.Min(carriedMoisture + 0.1f, 1f);
+                        }
+                        else
+                        {
+                            int prevY = y - stepY;
+                            if (prevY >= 0 && prevY < height)
+                            {
+                                float elevChange = elevation - heightmap[x, prevY];
+
+                                if (elevChange > 0.02f)
+                                {
+                                    float liftDump = elevChange * liftStrength * carriedMoisture * 3f;
+                                    moistureMap[x, y] = MathUtils.Clamp01(moistureMap[x, y] + liftDump);
+                                    carriedMoisture = Math.Max(0f, carriedMoisture - liftDump * 0.8f);
+                                }
+                                else if (elevChange < -0.02f)
+                                {
+                                    float shadowReduction = Math.Abs(elevChange) * shadowStrength;
+                                    moistureMap[x, y] *= MathUtils.Clamp01(1f - shadowReduction);
+                                }
+                            }
+
+                            moistureMap[x, y] = MathUtils.Clamp01(
+                                moistureMap[x, y] + carriedMoisture * 0.15f);
+                            carriedMoisture = Math.Max(0f, carriedMoisture - decay);
+                        }
+                    }
+                }
+            }
+
+            // Apply bias last
+            for (int x = 0; x < width; x++)
+                for (int y = 0; y < height; y++)
+                    moistureMap[x, y] = MathUtils.Clamp01(moistureMap[x, y] + _config.MoistureBias);
 
             return moistureMap;
         }

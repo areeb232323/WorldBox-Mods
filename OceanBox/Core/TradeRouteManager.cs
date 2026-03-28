@@ -23,7 +23,16 @@ namespace OceanBox.Core
         public List<(int X, int Y)> FindTradeRoute(Func<int, int, bool> isWater,
             int width, int height, int startX, int startY, int endX, int endY)
         {
-            return Utils.OceanPathfinding.FindPath(isWater, width, height, startX, startY, endX, endY);
+            var manager = OceanManager.Instance;
+            return Utils.OceanPathfinding.FindPath(
+                isWater,
+                width,
+                height,
+                startX,
+                startY,
+                endX,
+                endY,
+                manager != null ? new Func<int, int, float>(manager.GetNavigationCostAt) : null);
         }
 
         /// <summary>

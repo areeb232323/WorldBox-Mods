@@ -28,6 +28,7 @@ namespace OceanBox.Entities.SeaCreatures
         private KrakenAttack _currentAttack;
         private int _attackCooldown;
         private int _submergeCooldown;
+        private int _submergeTimer;
         private int _targetX, _targetY;
         private bool _hasTarget;
         private Random _rng;
@@ -58,6 +59,14 @@ namespace OceanBox.Entities.SeaCreatures
             if (_attackCooldown > 0) _attackCooldown--;
             if (_submergeCooldown > 0) _submergeCooldown--;
 
+            if (IsSubmerged)
+            {
+                _submergeTimer--;
+                if (_submergeTimer <= 0)
+                    Resurface();
+                return;
+            }
+
             switch (CurrentState)
             {
                 case AIState.Idle:
@@ -73,7 +82,6 @@ namespace OceanBox.Entities.SeaCreatures
                     Hunt();
                     break;
                 case AIState.Fleeing:
-                    // Krakens don't flee, they submerge
                     Submerge();
                     break;
             }
@@ -89,23 +97,35 @@ namespace OceanBox.Entities.SeaCreatures
             if (_attackCooldown > 0) return;
 
             _currentAttack = attackType;
+            var manager = Core.OceanManager.Instance;
+
             switch (attackType)
             {
                 case KrakenAttack.TentacleGrab:
-                    // Grabs and damages a single ship, holding it in place
-                    // TODO: Find nearest ship at target, apply grab effect
+                    // Grab and damage the nearest ship
+                    if (manager != null)
+                    {
+                        var target = FindNearestShip(targetX, targetY, 5f);
+                        if (target != null)
+                            target.TakeDamage(AttackDamage);
+                    }
                     _attackCooldown = 15;
                     break;
+
                 case KrakenAttack.InkCloud:
-                    // Creates an area-of-effect cloud that slows and damages ships
-                    // TODO: Create ink cloud tiles in radius around target
+                    // AoE damage to all ships in range
+                    if (manager != null)
+                        DamageShipsInRadius(targetX, targetY, 6, AttackDamage * 0.3f);
                     _attackCooldown = 30;
                     break;
+
                 case KrakenAttack.BodySlam:
-                    // Damages all entities in a large area
-                    // TODO: Apply area damage around current position
+                    // Heavy area damage around self
+                    if (manager != null)
+                        DamageShipsInRadius(TileX, TileY, 4, AttackDamage * 1.5f);
                     _attackCooldown = 25;
                     break;
+
                 case KrakenAttack.Submerge:
                     Submerge();
                     break;
@@ -114,11 +134,11 @@ namespace OceanBox.Entities.SeaCreatures
 
         public override void TakeDamage(float amount)
         {
+            if (IsSubmerged) return; // Invulnerable while submerged
             base.TakeDamage(amount);
             RageLevel = (int)((1f - Health / MaxHealth) * 10);
 
-            // Kraken gets more aggressive as it takes damage
-            if (Health < MaxHealth * 0.3f && _submergeCooldown <= 0)
+            if (Health > 0 && Health < MaxHealth * 0.3f && _submergeCooldown <= 0)
             {
                 Submerge();
                 _submergeCooldown = 100;
@@ -127,8 +147,7 @@ namespace OceanBox.Entities.SeaCreatures
 
         protected override void OnDeath()
         {
-            // TODO: Drop rare loot, create wreckage, achievement trigger
-            // Spawn treasure items on nearby tiles
+            // Kraken death handled by base OnDeath (setAlive(false))
             base.OnDeath();
         }
 
@@ -138,10 +157,13 @@ namespace OceanBox.Entities.SeaCreatures
 
             int dx = _rng.Next(-1, 2);
             int dy = _rng.Next(-1, 2);
-            if (CanMoveTo(TileX + dx, TileY + dy))
+            int newX = TileX + dx;
+            int newY = TileY + dy;
+            if (CanMoveTo(newX, newY))
             {
-                TileX += dx;
-                TileY += dy;
+                TileX = newX;
+                TileY = newY;
+                SyncActorPosition();
             }
         }
 
@@ -153,18 +175,11 @@ namespace OceanBox.Entities.SeaCreatures
                 return;
             }
 
-            int dx = Math.Sign(_targetX - TileX);
-            int dy = Math.Sign(_targetY - TileY);
-            if (CanMoveTo(TileX + dx, TileY + dy))
-            {
-                TileX += dx;
-                TileY += dy;
-            }
+            MoveToward(_targetX, _targetY);
 
             int dist = Math.Abs(TileX - _targetX) + Math.Abs(TileY - _targetY);
             if (dist <= AttackRange && _attackCooldown <= 0)
             {
-                // Choose attack based on rage level
                 KrakenAttack attack = RageLevel > 5 ? KrakenAttack.BodySlam : KrakenAttack.TentacleGrab;
                 Attack(_targetX, _targetY, attack);
             }
@@ -172,15 +187,156 @@ namespace OceanBox.Entities.SeaCreatures
 
         private void ScanForTargets()
         {
-            // TODO: Use OceanManager to find ships or coastal buildings within range
-            // Prioritize warships > trade ships > fishing boats > coastal buildings
+            var manager = Core.OceanManager.Instance;
+            if (manager == null) return;
+
+            float bestDist = 30f * 30f;
+            int bestX = -1, bestY = -1;
+
+            // Prioritize warships > trade ships > fishing boats
+            foreach (var warship in manager.Warships)
+            {
+                if (warship.CurrentState == Ships.ShipBase.ShipState.Sinking) continue;
+                float d = WorldBoxMods.Shared.MathUtils.DistanceSquared(
+                    TileX, TileY, warship.TileX, warship.TileY);
+                if (d < bestDist) { bestDist = d; bestX = warship.TileX; bestY = warship.TileY; }
+            }
+            if (manager.Trade != null)
+            {
+                foreach (var ship in manager.Trade.TradeShips)
+                {
+                    if (ship.CurrentState == Ships.ShipBase.ShipState.Sinking) continue;
+                    float d = WorldBoxMods.Shared.MathUtils.DistanceSquared(
+                        TileX, TileY, ship.TileX, ship.TileY);
+                    if (d < bestDist) { bestDist = d; bestX = ship.TileX; bestY = ship.TileY; }
+                }
+            }
+            if (manager.Fishing != null)
+            {
+                foreach (var boat in manager.Fishing.FishingBoats)
+                {
+                    if (boat.CurrentState == Ships.ShipBase.ShipState.Sinking) continue;
+                    float d = WorldBoxMods.Shared.MathUtils.DistanceSquared(
+                        TileX, TileY, boat.TileX, boat.TileY);
+                    if (d < bestDist) { bestDist = d; bestX = boat.TileX; bestY = boat.TileY; }
+                }
+            }
+
+            if (bestX >= 0)
+            {
+                _targetX = bestX;
+                _targetY = bestY;
+                _hasTarget = true;
+                CurrentState = AIState.Hunting;
+            }
         }
 
         private void Submerge()
         {
             IsSubmerged = true;
-            // TODO: Make Kraken invisible/invulnerable for a duration
-            // Resurface after cooldown at a different location
+            _submergeTimer = 50 + _rng.Next(50);
+            // Hide the actor while submerged
+            if (WrappedActor != null && WrappedActor.isAlive())
+                WrappedActor.setAlive(false);
+        }
+
+        private void Resurface()
+        {
+            IsSubmerged = false;
+            // Move to a random nearby deep ocean tile
+            for (int attempt = 0; attempt < 20; attempt++)
+            {
+                int nx = TileX + _rng.Next(-20, 21);
+                int ny = TileY + _rng.Next(-20, 21);
+                if (CanMoveTo(nx, ny))
+                {
+                    TileX = nx;
+                    TileY = ny;
+                    break;
+                }
+            }
+            // Re-activate the actor (it was set to !alive during submerge)
+            if (WrappedActor != null)
+                WrappedActor.setAlive(true);
+            SyncActorPosition();
+            _hasTarget = false;
+            CurrentState = AIState.Wandering;
+        }
+
+        private Ships.ShipBase FindNearestShip(int x, int y, float range)
+        {
+            var manager = Core.OceanManager.Instance;
+            if (manager == null) return null;
+
+            Ships.ShipBase best = null;
+            float bestDist = range * range;
+
+            foreach (var warship in manager.Warships)
+            {
+                if (warship.CurrentState == Ships.ShipBase.ShipState.Sinking) continue;
+                float d = WorldBoxMods.Shared.MathUtils.DistanceSquared(x, y, warship.TileX, warship.TileY);
+                if (d < bestDist) { bestDist = d; best = warship; }
+            }
+            if (manager.Trade != null)
+            {
+                foreach (var ship in manager.Trade.TradeShips)
+                {
+                    if (ship.CurrentState == Ships.ShipBase.ShipState.Sinking) continue;
+                    float d = WorldBoxMods.Shared.MathUtils.DistanceSquared(x, y, ship.TileX, ship.TileY);
+                    if (d < bestDist) { bestDist = d; best = ship; }
+                }
+            }
+            if (manager.Fishing != null)
+            {
+                foreach (var boat in manager.Fishing.FishingBoats)
+                {
+                    if (boat.CurrentState == Ships.ShipBase.ShipState.Sinking) continue;
+                    float d = WorldBoxMods.Shared.MathUtils.DistanceSquared(x, y, boat.TileX, boat.TileY);
+                    if (d < bestDist) { bestDist = d; best = boat; }
+                }
+            }
+            return best;
+        }
+
+        private void DamageShipsInRadius(int centerX, int centerY, int radius, float damage)
+        {
+            var manager = Core.OceanManager.Instance;
+            if (manager == null) return;
+            float radiusSq = radius * radius;
+
+            if (manager.Trade != null)
+            {
+                foreach (var ship in manager.Trade.TradeShips)
+                {
+                    if (ship.CurrentState == Ships.ShipBase.ShipState.Sinking) continue;
+                    float d = WorldBoxMods.Shared.MathUtils.DistanceSquared(centerX, centerY, ship.TileX, ship.TileY);
+                    if (d <= radiusSq) ship.TakeDamage(damage);
+                }
+            }
+            if (manager.Fishing != null)
+            {
+                foreach (var boat in manager.Fishing.FishingBoats)
+                {
+                    if (boat.CurrentState == Ships.ShipBase.ShipState.Sinking) continue;
+                    float d = WorldBoxMods.Shared.MathUtils.DistanceSquared(centerX, centerY, boat.TileX, boat.TileY);
+                    if (d <= radiusSq) boat.TakeDamage(damage);
+                }
+            }
+            if (manager.Pirates != null)
+            {
+                foreach (var pirate in manager.Pirates.Pirates)
+                {
+                    if (pirate.CurrentState == Ships.ShipBase.ShipState.Sinking) continue;
+                    float d = WorldBoxMods.Shared.MathUtils.DistanceSquared(centerX, centerY, pirate.TileX, pirate.TileY);
+                    if (d <= radiusSq) pirate.TakeDamage(damage);
+                }
+            }
+            foreach (var warship in manager.Warships)
+            {
+                if (warship.CurrentState == Ships.ShipBase.ShipState.Sinking) continue;
+                float d = WorldBoxMods.Shared.MathUtils.DistanceSquared(centerX, centerY, warship.TileX, warship.TileY);
+                if (d <= radiusSq) warship.TakeDamage(damage);
+            }
         }
 
         private void UpdateOccupiedTiles()

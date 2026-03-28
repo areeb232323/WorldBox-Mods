@@ -10,10 +10,25 @@
   </ItemGroup>
 
   <ItemGroup>
+    <!-- NML publicized assembly (exposes all internal members) -->
     <Reference Include="Assembly-CSharp">
-      <HintPath>$(ManagedPath)\Assembly-CSharp.dll</HintPath>
+      <HintPath>$(NMLPath)\Assembly-CSharp-Publicized.dll</HintPath>
       <Private>false</Private>
     </Reference>
+
+    <!-- NeoModLoader framework -->
+    <Reference Include="NeoModLoader">
+      <HintPath>$(NMLModsPath)\NeoModLoader.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+
+    <!-- Harmony for runtime patching -->
+    <Reference Include="0Harmony">
+      <HintPath>$(NMLPath)\Assemblies\0Harmony.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+
+    <!-- Unity -->
     <Reference Include="UnityEngine">
       <HintPath>$(ManagedPath)\UnityEngine.dll</HintPath>
       <Private>false</Private>
@@ -26,9 +41,25 @@
       <HintPath>$(ManagedPath)\UnityEngine.IMGUIModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
-    <Reference Include="UnityEngine.RenderingModule">
-      <HintPath>$(ManagedPath)\UnityEngine.RenderingModule.dll</HintPath>
+    <Reference Include="UnityEngine.TextRenderingModule">
+      <HintPath>$(ManagedPath)\UnityEngine.TextRenderingModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.InputLegacyModule">
+      <HintPath>$(ManagedPath)\UnityEngine.InputLegacyModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="Newtonsoft.Json">
+      <HintPath>$(ManagedPath)\Newtonsoft.Json.dll</HintPath>
       <Private>false</Private>
     </Reference>
   </ItemGroup>
+
+  <!-- Deploy to WorldBox Mods folder after build -->
+  <Target Name="DeployToMods" AfterTargets="Build" Condition="Exists('$(ModsPath)')">
+    <MakeDir Directories="$(ModsPath)\OceanBox" />
+    <Copy SourceFiles="$(OutputPath)OceanBox.dll" DestinationFolder="$(ModsPath)\OceanBox" />
+    <Copy SourceFiles="$(OutputPath)WorldBoxMods.Shared.dll" DestinationFolder="$(ModsPath)\OceanBox" />
+    <Copy SourceFiles="$(ProjectDir)mod.json" DestinationFolder="$(ModsPath)\OceanBox" />
+  </Target>
 </Project>

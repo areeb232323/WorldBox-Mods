@@ -38,6 +38,12 @@ namespace OceanBox.Powers
             TicksRemaining = Duration;
         }
 
+        public void Restore(int x, int y, int ticksRemaining)
+        {
+            Trigger(x, y);
+            TicksRemaining = Math.Max(1, Math.Min(Duration, ticksRemaining));
+        }
+
         /// <summary>
         /// Updates the whirlpool. Calls onPull for each entity that should be affected.
         /// </summary>
@@ -47,9 +53,22 @@ namespace OceanBox.Powers
 
             TicksRemaining--;
 
-            // The callback receives: (entityX, entityY, pullDX, pullDY, damage)
-            // The caller should iterate all ships/creatures near the center
-            // and invoke this to get pull direction and damage for each.
+            if (onPull == null)
+                return;
+
+            for (int dx = -Radius; dx <= Radius; dx++)
+            {
+                for (int dy = -Radius; dy <= Radius; dy++)
+                {
+                    int x = CenterX + dx;
+                    int y = CenterY + dy;
+                    var effect = GetPullEffect(x, y);
+                    if (effect.damage <= 0f)
+                        continue;
+
+                    onPull(x, y, effect.dx, effect.dy, effect.damage);
+                }
+            }
         }
 
         /// <summary>
@@ -73,6 +92,22 @@ namespace OceanBox.Powers
             float damage = DamagePerTick * proximityFactor;
 
             return (dx, dy, damage);
+        }
+
+        public float GetAvoidancePenalty(int x, int y)
+        {
+            float dist = (float)Math.Sqrt(
+                (x - CenterX) * (x - CenterX) +
+                (y - CenterY) * (y - CenterY));
+
+            if (dist > Radius + 1f)
+                return 0f;
+
+            if (dist <= 1f)
+                return 250f;
+
+            float proximity = 1f - Math.Min(1f, dist / Radius);
+            return 18f + proximity * 48f;
         }
     }
 }

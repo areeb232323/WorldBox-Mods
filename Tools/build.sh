@@ -35,11 +35,13 @@ if [ -n "$WB_MODS" ]; then
     echo "Copying to WorldBox mods directory: $WB_MODS"
 
     mkdir -p "$WB_MODS/WorldForge"
-    cp "$ROOT_DIR/WorldForge/bin/$CONFIG/net48/WorldForge.dll" "$WB_MODS/WorldForge/"
+    cp "$ROOT_DIR/WorldForge/bin/$CONFIG/WorldForge.dll" "$WB_MODS/WorldForge/"
+    cp "$ROOT_DIR/Shared/bin/$CONFIG/WorldBoxMods.Shared.dll" "$WB_MODS/WorldForge/"
     cp "$ROOT_DIR/WorldForge/mod.json" "$WB_MODS/WorldForge/"
 
     mkdir -p "$WB_MODS/OceanBox"
-    cp "$ROOT_DIR/OceanBox/bin/$CONFIG/net48/OceanBox.dll" "$WB_MODS/OceanBox/"
+    cp "$ROOT_DIR/OceanBox/bin/$CONFIG/OceanBox.dll" "$WB_MODS/OceanBox/"
+    cp "$ROOT_DIR/Shared/bin/$CONFIG/WorldBoxMods.Shared.dll" "$WB_MODS/OceanBox/"
     cp "$ROOT_DIR/OceanBox/mod.json" "$WB_MODS/OceanBox/"
 
     echo "Mods deployed!"

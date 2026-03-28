@@ -3,74 +3,87 @@ using WorldForge.Core;
 
 namespace WorldForge.Utils
 {
-    /// <summary>
-    /// Converts WorldForge generation output into WorldBox tile types.
-    /// This is the bridge between our algorithm layer and the game's internal API.
-    ///
-    /// NOTE: The actual WorldBox tile type names (TileLibrary.ocean, etc.) must be
-    /// verified via dnSpy decompilation of Assembly-CSharp.dll. The string identifiers
-    /// below are placeholders based on community documentation.
-    /// </summary>
     public static class TileMapper
     {
         /// <summary>
-        /// WorldBox tile type identifiers (to be verified via decompilation).
+        /// Returns the WorldBox main tile type and optional top (biome) tile type
+        /// for a given BiomeType. Verified against decompiled TileLibrary/TopTileLibrary.
         /// </summary>
-        public static class TileTypes
-        {
-            public const string DeepOcean = "deep_ocean";
-            public const string ShallowOcean = "shallow_ocean";
-            public const string Sand = "sand";
-            public const string Grass = "grass";
-            public const string Forest = "forest";
-            public const string Jungle = "jungle";
-            public const string Desert = "desert";
-            public const string Snow = "snow";
-            public const string Mountain = "mountain";
-            public const string Savanna = "savanna";
-            public const string Tundra = "tundra";
-            public const string Taiga = "taiga";
-            public const string Hills = "hills";
-            public const string Ice = "ice";
-        }
-
-        /// <summary>
-        /// Maps a BiomeType enum to the corresponding WorldBox tile type string.
-        /// </summary>
-        public static string BiomeToTileType(BiomeType biome)
+        public static (string mainType, string topType) BiomeToTileInfo(BiomeType biome)
         {
             switch (biome)
             {
-                case BiomeType.DeepOcean: return TileTypes.DeepOcean;
-                case BiomeType.ShallowOcean: return TileTypes.ShallowOcean;
-                case BiomeType.Beach: return TileTypes.Sand;
-                case BiomeType.Grassland: return TileTypes.Grass;
-                case BiomeType.TemperateForest: return TileTypes.Forest;
-                case BiomeType.TropicalRainforest: return TileTypes.Jungle;
-                case BiomeType.Desert: return TileTypes.Desert;
-                case BiomeType.Savanna: return TileTypes.Savanna;
-                case BiomeType.Taiga: return TileTypes.Taiga;
-                case BiomeType.Tundra: return TileTypes.Tundra;
-                case BiomeType.Snow: return TileTypes.Snow;
-                case BiomeType.Mountain: return TileTypes.Mountain;
-                case BiomeType.SnowPeak: return TileTypes.Ice;
-                default: return TileTypes.Grass;
+                case BiomeType.DeepOcean: return ("deep_ocean", null);
+                case BiomeType.ShallowOcean: return ("close_ocean", null);
+                case BiomeType.Beach: return ("sand", null);
+                case BiomeType.Grassland: return ("soil_low", null);
+                case BiomeType.TemperateForest: return ("soil_high", null);
+                case BiomeType.TropicalRainforest: return ("soil_low", "jungle_low");
+                case BiomeType.Desert: return ("sand", "desert_low");
+                case BiomeType.Savanna: return ("soil_low", "savanna_low");
+                case BiomeType.Taiga: return ("soil_high", "permafrost_low");
+                case BiomeType.Tundra: return ("soil_low", "permafrost_low");
+                case BiomeType.Snow: return ("hills", "snow_block");
+                case BiomeType.Mountain: return ("mountains", null);
+                case BiomeType.SnowPeak: return ("mountains", "snow_summit");
+                default: return ("soil_low", null);
             }
         }
 
         /// <summary>
-        /// Maps a raw heightmap value to a tile type string using config thresholds.
-        /// Used as a fallback when biome classification is not available.
+        /// Maps a raw heightmap value to a main tile type using config thresholds.
+        /// Fallback when biome classification is not available.
         /// </summary>
         public static string HeightToTileType(float height, GeneratorConfig config)
         {
-            if (height <= config.DeepOceanThreshold) return TileTypes.DeepOcean;
-            if (height <= config.ShallowOceanThreshold) return TileTypes.ShallowOcean;
-            if (height <= config.BeachThreshold) return TileTypes.Sand;
-            if (height <= config.PlainsThreshold) return TileTypes.Grass;
-            if (height <= config.HillsThreshold) return TileTypes.Hills;
-            if (height <= config.MountainThreshold) return TileTypes.Mountain;
-            return TileTypes.Snow;
+            if (height <= config.DeepOceanThreshold) return "deep_ocean";
+            if (height <= config.ShallowOceanThreshold) return "close_ocean";
+            if (height <= config.BeachThreshold) return "sand";
+            if (height <= config.PlainsThreshold) return "soil_low";
+            if (height <= config.HillsThreshold) return "hills";
+            if (height <= config.MountainThreshold) return "mountains";
+            return "mountains";
+        }
+
+        public static void ApplyBiomeToTile(WorldTile tile, BiomeType biome, bool hasRiver)
+        {
+            if (tile == null)
+                return;
+
+            if (hasRiver)
+            {
+                tile.setTileType("shallow_waters");
+                ApplyTopTile(tile, null);
+                return;
+            }
+
+            var (mainType, topType) = BiomeToTileInfo(biome);
+            tile.setTileType(mainType);
+            ApplyTopTile(tile, topType);
+        }
+
+        public static void ApplyTopTile(WorldTile tile, string topType)
+        {
+            if (tile == null)
+                return;
+
+            if (string.IsNullOrWhiteSpace(topType))
+            {
+                try
+                {
+                    tile.setTopTileType(null);
+                }
+                catch
+                {
+                    tile.top_type = null;
+                }
+
+                return;
+            }
+
+            var topTile = AssetManager.top_tiles?.get(topType);
+            if (topTile != null)
+                tile.setTopTileType(topTile);
         }
     }
 }

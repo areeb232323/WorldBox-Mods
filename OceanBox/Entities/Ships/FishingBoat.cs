@@ -1,5 +1,6 @@
 using System;
 using OceanBox.Entities.SeaCreatures;
+using UnityEngine;
 
 namespace OceanBox.Entities.Ships
 {
@@ -7,7 +8,7 @@ namespace OceanBox.Entities.Ships
     /// Fishing boats spawn from coastal cities with docks.
     /// They travel to fish school locations, harvest fish, and return
     /// to boost the city's food production.
-    /// State machine: Docked → Sailing (to fish) → Fishing → Sailing (home) → Docked
+    /// State machine: Docked -> Sailing (to fish) -> Fishing -> Sailing (home) -> Docked
     /// </summary>
     public class FishingBoat : ShipBase
     {
@@ -22,6 +23,7 @@ namespace OceanBox.Entities.Ships
         private int _targetFishY;
         private int _fishingTimer;
         private bool _returningHome;
+        private int _pathRecalcTimer;
 
         public FishingBoat(int dockX, int dockY, string kingdomId)
         {
@@ -47,7 +49,6 @@ namespace OceanBox.Entities.Ships
             switch (CurrentState)
             {
                 case ShipState.Docked:
-                    // Wait for OceanManager to assign a fishing target
                     break;
                 case ShipState.Sailing:
                     if (_returningHome)
@@ -78,16 +79,25 @@ namespace OceanBox.Entities.Ships
             _returningHome = false;
             FishCaught = 0;
             CurrentState = ShipState.Sailing;
-            // TODO: Calculate path using OceanPathfinding.FindPath()
+            SetPathTo(fishX, fishY);
+            _pathRecalcTimer = 0;
         }
 
         private void SailToFish()
         {
-            // Move toward fishing target
-            int dx = Math.Sign(_targetFishX - TileX);
-            int dy = Math.Sign(_targetFishY - TileY);
-            TileX += dx;
-            TileY += dy;
+            _pathRecalcTimer++;
+
+            if (!FollowPath())
+            {
+                // Path exhausted or empty — recalculate or use fallback
+                if (_pathRecalcTimer > 30 || IsPathComplete())
+                {
+                    SetPathTo(_targetFishX, _targetFishY);
+                    _pathRecalcTimer = 0;
+                }
+                if (IsPathComplete())
+                    MoveToward(_targetFishX, _targetFishY);
+            }
 
             if (Math.Abs(TileX - _targetFishX) <= 1 && Math.Abs(TileY - _targetFishY) <= 1)
             {
@@ -100,32 +110,60 @@ namespace OceanBox.Entities.Ships
         {
             _fishingTimer++;
 
-            // Catch fish every few ticks
             if (_fishingTimer % 5 == 0)
             {
-                // TODO: Find the actual FishSchool entity and call Harvest()
-                FishCaught += 3;
+                // Try to find the actual FishSchool nearby and harvest from it
+                var manager = OceanBox.Core.OceanManager.Instance;
+                if (manager?.Fishing != null)
+                {
+                    var school = manager.Fishing.FindNearestFishSchool(TileX, TileY, 5f);
+                    int harvested;
+                    if (school != null)
+                        harvested = school.Harvest(3);
+                    else
+                        harvested = 1; // Ambient fishing if no school nearby
+
+                    FishCaught += harvested;
+
+                    // Feed harvest into NPZD ecosystem — reduces FishBiomass in the grid cell
+                    if (harvested > 0 && manager.Ecosystem != null)
+                        manager.Ecosystem.ApplyHarvest(TileX, TileY, harvested * 0.1f);
+                }
+                else
+                {
+                    FishCaught += 3;
+                }
             }
 
-            // Return when full or fishing time exceeded
             if (FishCaught >= FishCapacity || _fishingTimer > 30)
             {
                 _returningHome = true;
                 CurrentState = ShipState.Sailing;
+                SetPathTo(DockX, DockY);
+                _pathRecalcTimer = 0;
             }
         }
 
         private void SailHome()
         {
-            int dx = Math.Sign(DockX - TileX);
-            int dy = Math.Sign(DockY - TileY);
-            TileX += dx;
-            TileY += dy;
+            _pathRecalcTimer++;
+
+            if (!FollowPath())
+            {
+                if (_pathRecalcTimer > 30 || IsPathComplete())
+                {
+                    SetPathTo(DockX, DockY);
+                    _pathRecalcTimer = 0;
+                }
+                if (IsPathComplete())
+                    MoveToward(DockX, DockY);
+            }
 
             if (Math.Abs(TileX - DockX) <= 1 && Math.Abs(TileY - DockY) <= 1)
             {
                 TileX = DockX;
                 TileY = DockY;
+                SyncActorPosition();
                 CurrentState = ShipState.Docked;
                 DeliverFish();
             }
@@ -133,8 +171,24 @@ namespace OceanBox.Entities.Ships
 
         private void DeliverFish()
         {
-            // TODO: Add FishCaught * FoodBonus to the home city's food supply
-            // via WorldBox's city resource API
+            if (World.world != null && FishCaught > 0)
+            {
+                foreach (City city in World.world.cities.list)
+                {
+                    var tile = city.getTile();
+                    if (tile == null) continue;
+                    float dist = (tile.x - HomeCityX) * (tile.x - HomeCityX) +
+                                 (tile.y - HomeCityY) * (tile.y - HomeCityY);
+                    if (dist < 20f * 20f)
+                    {
+                        int foodBonus = FishCaught * 2;
+                        city.addResourcesToRandomStockpile("food_wheat", foodBonus);
+                        Debug.Log($"[OceanBox] Fishing boat delivered {foodBonus} food to {city.data.name}");
+                        break;
+                    }
+                }
+            }
+
             FishCaught = 0;
             _returningHome = false;
         }

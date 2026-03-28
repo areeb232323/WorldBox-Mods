@@ -18,10 +18,20 @@ namespace OceanBox.Core
             public float LootCaptured;
         }
 
+        private static readonly Random _defaultRng = new Random();
+
+        /// <summary>
+        /// Resolves a single attack between two ships (convenience overload).
+        /// </summary>
+        public CombatResult ResolveAttack(ShipBase attacker, ShipBase defender, float damageOverride = -1f)
+        {
+            return ResolveAttack(attacker, defender, _defaultRng, damageOverride);
+        }
+
         /// <summary>
         /// Resolves a single attack between two ships.
         /// </summary>
-        public CombatResult ResolveAttack(ShipBase attacker, ShipBase defender, Random rng)
+        public CombatResult ResolveAttack(ShipBase attacker, ShipBase defender, Random rng, float damageOverride = -1f)
         {
             var result = new CombatResult();
 

@@ -32,6 +32,16 @@ namespace OceanBox.Utils
                                                       int goalX, int goalY,
                                                       int maxIterations = 10000)
         {
+            return FindPath(isWater, width, height, startX, startY, goalX, goalY, null, maxIterations);
+        }
+
+        public static List<(int x, int y)> FindPath(Func<int, int, bool> isWater,
+                                                      int width, int height,
+                                                      int startX, int startY,
+                                                      int goalX, int goalY,
+                                                      Func<int, int, float> extraCost,
+                                                      int maxIterations = 10000)
+        {
             var openSet = new SortedSet<(float f, int x, int y)>();
             var gScore = new Dictionary<(int, int), float>();
             var cameFrom = new Dictionary<(int, int), (int, int)>();
@@ -68,7 +78,11 @@ namespace OceanBox.Utils
                     if (closed.Contains(neighbor)) continue;
                     if (!isWater(nx, ny) && neighbor != goal) continue;
 
-                    float tentativeG = gScore[current] + COST[d];
+                    float penalty = extraCost?.Invoke(nx, ny) ?? 0f;
+                    if (float.IsNaN(penalty) || float.IsInfinity(penalty) || penalty >= 10000f)
+                        continue;
+
+                    float tentativeG = gScore[current] + COST[d] + penalty;
                     if (!gScore.ContainsKey(neighbor) || tentativeG < gScore[neighbor])
                     {
                         gScore[neighbor] = tentativeG;

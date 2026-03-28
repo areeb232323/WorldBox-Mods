@@ -34,7 +34,16 @@ namespace WorldForge.Core
         }
 
         /// <summary>
+        /// Per-plate velocity vectors computed during GeneratePlates().
+        /// Index by plate ID. Used by MountainChainGenerator to distinguish
+        /// convergent (mountain-building) from divergent (rift/trench) boundaries.
+        /// </summary>
+        public float[] PlateVelocityX { get; private set; }
+        public float[] PlateVelocityY { get; private set; }
+
+        /// <summary>
         /// Generates tectonic plate boundaries from continent centers.
+        /// Also computes per-plate velocity vectors for convergent/divergent classification.
         /// Returns the Voronoi cell map and detected boundary tiles.
         /// </summary>
         public (int[,] plateMap, bool[,] boundaries) GeneratePlates()
@@ -45,6 +54,20 @@ namespace WorldForge.Core
                 _config.Width, _config.Height, sites, noise, _config.ContinentDistortionStrength);
 
             bool[,] boundaries = VoronoiDiagram.DetectBoundaries(voronoi.CellMap);
+
+            // Generate random velocity vector per plate
+            var rng = new Random(_config.Seed + 600);
+            int plateCount = sites.Length;
+            PlateVelocityX = new float[plateCount];
+            PlateVelocityY = new float[plateCount];
+            for (int i = 0; i < plateCount; i++)
+            {
+                float angle = (float)(rng.NextDouble() * 2.0 * Math.PI);
+                float speed = 0.5f + (float)rng.NextDouble() * 0.5f; // 0.5–1.0
+                PlateVelocityX[i] = (float)Math.Cos(angle) * speed;
+                PlateVelocityY[i] = (float)Math.Sin(angle) * speed;
+            }
+
             return (voronoi.CellMap, boundaries);
         }
 

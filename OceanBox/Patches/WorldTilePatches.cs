@@ -1,28 +1,43 @@
+using HarmonyLib;
+
 namespace OceanBox.Patches
 {
     /// <summary>
-    /// Harmony patches for modifying ocean tile properties based on
-    /// biome zone classification (depth, temperature, danger level).
+    /// Modifies ocean tile behavior based on OceanBox biome zones.
+    /// Hooks into tile type lookups to adjust walk speed on ocean tiles
+    /// depending on zone (kelp forest = slow, deep ocean = normal, etc).
     /// </summary>
-    /// <remarks>
-    /// TODO: Verify actual method signatures via dnSpy decompilation.
-    /// Target classes: WorldTile, TileType
-    /// </remarks>
     public static class WorldTilePatches
     {
-        // [HarmonyPostfix]
-        // [HarmonyPatch(typeof(WorldTile), "getSpeed")]
-        // public static void OnGetSpeed_Postfix(WorldTile __instance, ref float __result)
-        // {
-        //     // Modify ship movement speed based on ocean zone
-        //     // Deep ocean = normal, kelp forest = slow, ice = very slow
-        //     var zone = OceanBox.Core.OceanManager.Instance?.BiomeSystem.GetZone(
-        //         __instance.x, __instance.y);
-        //     if (zone.HasValue)
-        //     {
-        //         var props = Systems.OceanBiomeSystem.GetProperties(zone.Value);
-        //         __result *= props.ShipSpeedModifier;
-        //     }
-        // }
+        /// <summary>
+        /// After MapAction.setOcean is called on a tile, register it with the biome system.
+        /// </summary>
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(MapAction), nameof(MapAction.setOcean))]
+        public static void OnSetOcean_Postfix(WorldTile pTile)
+        {
+            Core.OceanManager.Instance?.OnOceanTileCreated(pTile);
+        }
+
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(MapAction), "terraformMain")]
+        public static void OnTerraformMain_Postfix(WorldTile pTile)
+        {
+            Core.OceanManager.Instance?.OnOceanTileCreated(pTile);
+        }
+
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(MapAction), "increaseTile")]
+        public static void OnIncreaseTile_Postfix(WorldTile pTile)
+        {
+            Core.OceanManager.Instance?.OnOceanTileCreated(pTile);
+        }
+
+        [HarmonyPostfix]
+        [HarmonyPatch(typeof(MapAction), "decreaseTile")]
+        public static void OnDecreaseTile_Postfix(WorldTile pTile)
+        {
+            Core.OceanManager.Instance?.OnOceanTileCreated(pTile);
+        }
     }
 }

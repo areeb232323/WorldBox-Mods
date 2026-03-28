@@ -44,11 +44,14 @@ namespace WorldForge.Core
             int width = heightmap.GetLength(0);
             int height = heightmap.GetLength(1);
 
+            // Step 0: Fill sinks so all cells drain to the ocean (no dead-end rivers)
+            var filledHeightmap = FlowField.FillSinks(heightmap);
+
             // Step 1: Find potential river sources (high elevation tiles)
             var sources = FindRiverSources(heightmap);
 
-            // Step 2: Compute global flow accumulation for width calculation
-            int[,] flowAccumulation = FlowField.ComputeFlowAccumulation(heightmap);
+            // Step 2: Compute global flow accumulation on the filled heightmap
+            int[,] flowAccumulation = FlowField.ComputeFlowAccumulation(filledHeightmap);
 
             // Step 3: Trace each river from source to ocean
             var rivers = new List<List<(int x, int y)>>();
@@ -58,7 +61,7 @@ namespace WorldForge.Core
             {
                 if (rivers.Count >= _config.MaxRivers) break;
 
-                var path = FlowField.TraceRiver(heightmap, source.x, source.y,
+                var path = FlowField.TraceRiver(filledHeightmap, source.x, source.y,
                                                  _config.SeaLevel, _rng);
 
                 // Only keep rivers of meaningful length

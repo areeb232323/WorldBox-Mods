@@ -17,7 +17,7 @@ namespace OceanBox.Entities.SeaCreatures
 
         public FishSchool(int startX, int startY, int seed)
         {
-            Id = "oceanbox_fish_school";
+            Id = "oceanbox_fish";
             DisplayName = "Fish School";
             TileX = startX;
             TileY = startY;
@@ -29,6 +29,8 @@ namespace OceanBox.Entities.SeaCreatures
             RegenerationRate = 0.02f;
             _rng = new Random(seed);
         }
+
+ 
 
         public override void Update()
         {
@@ -59,9 +61,7 @@ namespace OceanBox.Entities.SeaCreatures
             _ticksSinceHarvest = 0;
 
             if (FishCount <= 0)
-            {
                 CurrentState = AIState.Fleeing;
-            }
 
             return caught;
         }
@@ -73,25 +73,29 @@ namespace OceanBox.Entities.SeaCreatures
 
         private void Wander()
         {
-            // Move in a random direction, biased toward staying in the same area
             int dx = _rng.Next(-1, 2);
             int dy = _rng.Next(-1, 2);
-            if (CanMoveTo(TileX + dx, TileY + dy))
+            int newX = TileX + dx;
+            int newY = TileY + dy;
+            if (CanMoveTo(newX, newY))
             {
-                TileX += dx;
-                TileY += dy;
+                TileX = newX;
+                TileY = newY;
+                SyncActorPosition();
             }
         }
 
         private void Flee()
         {
-            // Move away quickly, then resume wandering after a delay
             int dx = _rng.Next(-2, 3);
             int dy = _rng.Next(-2, 3);
-            if (CanMoveTo(TileX + dx, TileY + dy))
+            int newX = TileX + dx;
+            int newY = TileY + dy;
+            if (CanMoveTo(newX, newY))
             {
-                TileX += dx;
-                TileY += dy;
+                TileX = newX;
+                TileY = newY;
+                SyncActorPosition();
             }
 
             _ticksSinceHarvest++;

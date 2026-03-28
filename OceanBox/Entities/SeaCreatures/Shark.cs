@@ -5,7 +5,6 @@ namespace OceanBox.Entities.SeaCreatures
     /// <summary>
     /// Predatory sea creature that hunts fish schools and attacks small boats.
     /// Sharks patrol ocean areas and become aggressive when fish or ships are nearby.
-    /// They are a natural hazard for fishing boats operating in open water.
     /// </summary>
     public class Shark : SeaCreatureBase
     {
@@ -52,10 +51,6 @@ namespace OceanBox.Entities.SeaCreatures
                 _huntCooldown--;
         }
 
-        /// <summary>
-        /// Sets a target for the shark to hunt.
-        /// Called by OceanManager when prey is detected nearby.
-        /// </summary>
         public void SetTarget(int x, int y)
         {
             _targetX = x;
@@ -68,18 +63,57 @@ namespace OceanBox.Entities.SeaCreatures
         {
             int dx = _rng.Next(-1, 2);
             int dy = _rng.Next(-1, 2);
-            if (CanMoveTo(TileX + dx, TileY + dy))
+            int newX = TileX + dx;
+            int newY = TileY + dy;
+            if (CanMoveTo(newX, newY))
             {
-                TileX += dx;
-                TileY += dy;
+                TileX = newX;
+                TileY = newY;
+                SyncActorPosition();
             }
         }
 
         private void ScanForPrey()
         {
             if (_huntCooldown > 0) return;
-            // TODO: Use OceanManager to find nearby fish schools or small ships
-            // within DetectionRange and call SetTarget()
+
+            var manager = Core.OceanManager.Instance;
+            if (manager?.Fishing == null) return;
+
+            float bestDist = (float)DetectionRange * DetectionRange;
+            int bestX = -1, bestY = -1;
+
+            // Scan fish schools
+            foreach (var school in manager.Fishing.FishSchools)
+            {
+                if (!school.IsViable) continue;
+                float d = WorldBoxMods.Shared.MathUtils.DistanceSquared(
+                    TileX, TileY, school.TileX, school.TileY);
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    bestX = school.TileX;
+                    bestY = school.TileY;
+                }
+            }
+
+            // Scan fishing boats (weaker targets)
+            foreach (var boat in manager.Fishing.FishingBoats)
+            {
+                if (boat.CurrentState == Ships.ShipBase.ShipState.Sinking ||
+                    boat.CurrentState == Ships.ShipBase.ShipState.Docked) continue;
+                float d = WorldBoxMods.Shared.MathUtils.DistanceSquared(
+                    TileX, TileY, boat.TileX, boat.TileY);
+                if (d < bestDist)
+                {
+                    bestDist = d;
+                    bestX = boat.TileX;
+                    bestY = boat.TileY;
+                }
+            }
+
+            if (bestX >= 0)
+                SetTarget(bestX, bestY);
         }
 
         private void Hunt()
@@ -90,19 +124,32 @@ namespace OceanBox.Entities.SeaCreatures
                 return;
             }
 
-            // Move toward target
-            int dx = Math.Sign(_targetX - TileX);
-            int dy = Math.Sign(_targetY - TileY);
-            if (CanMoveTo(TileX + dx, TileY + dy))
-            {
-                TileX += dx;
-                TileY += dy;
-            }
+            MoveToward(_targetX, _targetY);
 
-            // Check if reached target
             if (Math.Abs(TileX - _targetX) <= 1 && Math.Abs(TileY - _targetY) <= 1)
             {
-                // TODO: Attack the target (fish school or ship)
+                // Attack nearby targets
+                var manager = Core.OceanManager.Instance;
+                if (manager?.Fishing != null)
+                {
+                    // Attack fish school
+                    var school = manager.Fishing.FindNearestFishSchool(TileX, TileY, 3f);
+                    if (school != null)
+                        school.Harvest(5);
+
+                    // Attack fishing boat if in range
+                    foreach (var boat in manager.Fishing.FishingBoats)
+                    {
+                        float d = WorldBoxMods.Shared.MathUtils.DistanceSquared(
+                            TileX, TileY, boat.TileX, boat.TileY);
+                        if (d <= 4f)
+                        {
+                            boat.TakeDamage(AttackDamage);
+                            break;
+                        }
+                    }
+                }
+
                 _hasTarget = false;
                 _huntCooldown = 20;
                 CurrentState = AIState.Wandering;
@@ -111,13 +158,15 @@ namespace OceanBox.Entities.SeaCreatures
 
         private void Flee()
         {
-            // Sharks rarely flee, but will if near death
             int dx = _rng.Next(-1, 2) * 2;
             int dy = _rng.Next(-1, 2) * 2;
-            if (CanMoveTo(TileX + dx, TileY + dy))
+            int newX = TileX + dx;
+            int newY = TileY + dy;
+            if (CanMoveTo(newX, newY))
             {
-                TileX += dx;
-                TileY += dy;
+                TileX = newX;
+                TileY = newY;
+                SyncActorPosition();
             }
 
             if (Health > MaxHealth * 0.5f)
@@ -127,7 +176,7 @@ namespace OceanBox.Entities.SeaCreatures
         public override void TakeDamage(float amount)
         {
             base.TakeDamage(amount);
-            if (Health < MaxHealth * 0.3f)
+            if (Health > 0 && Health < MaxHealth * 0.3f)
                 CurrentState = AIState.Fleeing;
         }
     }

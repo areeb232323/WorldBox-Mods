@@ -88,12 +88,23 @@ dotnet build WorldForge/WorldForge.csproj
 dotnet build OceanBox/OceanBox.csproj
 ```
 
+### Custom WorldBox Path
+
+If WorldBox is installed somewhere other than the default Steam path, set the `WORLDBOX_PATH` environment variable:
+
+```powershell
+$env:WORLDBOX_PATH = "D:\Games\Steam\steamapps\common\WorldBox"
+```
+
 ### Install
-Copy the built DLLs and mod.json to your WorldBox mods directory:
+The build automatically deploys to your WorldBox Mods folder. To install manually, copy the built DLLs and mod.json:
+
 ```
-%STEAM%\steamapps\common\WorldBox\worldbox_Data\StreamingAssets\mods\WorldForge\
-%STEAM%\steamapps\common\WorldBox\worldbox_Data\StreamingAssets\mods\OceanBox\
+%STEAM%\steamapps\common\WorldBox\Mods\WorldForge\
+%STEAM%\steamapps\common\WorldBox\Mods\OceanBox\
 ```
+
+Each mod folder needs: `ModName.dll`, `WorldBoxMods.Shared.dll`, and `mod.json`.
 
 ## Technical Challenges
 

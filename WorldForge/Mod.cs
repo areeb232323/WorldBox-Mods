@@ -1,47 +1,78 @@
+using System;
+using HarmonyLib;
+using NeoModLoader.api;
+using NeoModLoader.General;
+using WorldForge.UI;
 using UnityEngine;
+using WorldForge.History;
 
 namespace WorldForge
 {
-    /// <summary>
-    /// WorldForge mod entry point for NeoModLoader.
-    /// Registers the procedural map generator UI and hooks into WorldBox's world creation flow.
-    ///
-    /// NOTE: The exact NML interfaces (IMod, IReloadable, ModDeclare) must be verified
-    /// against the installed NeoModLoader version. This skeleton follows patterns from
-    /// the official ButterBox and ModExample repositories.
-    /// </summary>
-    // [ModEntry] — uncomment when NML references are added
-    public class Mod : MonoBehaviour
+    public class Mod : BasicMod<Mod>
     {
-        private static Mod _instance;
-        private static GameObject _gameObject;
+        internal static Harmony HarmonyInstance { get; private set; }
 
-        public static Mod Instance => _instance;
-
-        /// <summary>
-        /// Called by NeoModLoader when the mod is loaded.
-        /// Initializes all WorldForge systems and registers the generator UI.
-        /// </summary>
-        public void OnLoad()
+        protected override void OnModLoad()
         {
-            _instance = this;
-            _gameObject = gameObject;
+            HarmonyInstance = new Harmony("Aymaan.WorldForge");
+            HarmonyInstance.PatchAll();
 
-            Debug.Log("[WorldForge] Loading WorldForge v0.1.0...");
+            PresetSelector.Initialize();
+            WorldHistoryRuntime.Initialize();
 
-            // TODO: Register generator UI button in god powers panel
-            // TODO: Hook into world creation flow via Harmony patches
-            // TODO: Initialize preset library
+            // Create the generator window (persistent across scenes)
+            var windowObj = new GameObject("WorldForgeWindow");
+            UnityEngine.Object.DontDestroyOnLoad(windowObj);
+            var window = windowObj.AddComponent<GeneratorWindow>();
+            var legendsWindow = windowObj.AddComponent<LegendsWindow>();
+            windowObj.AddComponent<HistorySiteRenderer>();
 
-            Debug.Log("[WorldForge] WorldForge loaded successfully!");
-        }
+            // Register a god power button to open the generator
+            try
+            {
+                var openPower = new GodPower();
+                openPower.id = "worldforge_open";
+                openPower.name = "WorldForge";
+                openPower.rank = PowerRank.Rank0_free;
+                openPower.path_icon = "iconTileSummit";
+                openPower.click_power_action = (WorldTile pTile, GodPower pPower) =>
+                {
+                    window.Toggle();
+                    return false;
+                };
+                AssetManager.powers.add(openPower);
 
-        /// <summary>
-        /// Called when the mod configuration is reloaded.
-        /// </summary>
-        public void Reload()
-        {
-            Debug.Log("[WorldForge] Configuration reloaded.");
+                var tab = PowerButtonCreator.GetTab("other");
+                if (tab != null)
+                {
+                    var sprite = SpriteTextureLoader.getSprite("ui/Icons/iconTileSummit");
+                    PowerButtonCreator.CreateGodPowerButton("worldforge_open", sprite, tab.transform);
+                }
+
+                var legendsPower = new GodPower();
+                legendsPower.id = "worldforge_legends";
+                legendsPower.name = "Legends";
+                legendsPower.rank = PowerRank.Rank0_free;
+                legendsPower.path_icon = "iconBook";
+                legendsPower.click_power_action = (WorldTile pTile, GodPower pPower) =>
+                {
+                    legendsWindow.Toggle();
+                    return false;
+                };
+                AssetManager.powers.add(legendsPower);
+
+                if (tab != null)
+                {
+                    var legendsSprite = SpriteTextureLoader.getSprite("ui/Icons/iconBook");
+                    PowerButtonCreator.CreateGodPowerButton("worldforge_legends", legendsSprite, tab.transform);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[WorldForge] Could not create power button: {ex.Message}");
+            }
+
+            LogInfo("WorldForge v1.0.0 loaded successfully!");
         }
     }
 }

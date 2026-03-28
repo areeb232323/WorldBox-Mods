@@ -1,0 +1,31 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>disable</Nullable>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="Program.cs" />
+    <Compile Include="..\Shared\Extensions\MathUtils.cs" Link="Shared\MathUtils.cs" />
+    <Compile Include="..\WorldForge\Algorithms\PerlinNoise.cs" Link="WorldForge\Algorithms\PerlinNoise.cs" />
+    <Compile Include="..\WorldForge\Algorithms\PoissonDiskSampling.cs" Link="WorldForge\Algorithms\PoissonDiskSampling.cs" />
+    <Compile Include="..\WorldForge\Algorithms\VoronoiDiagram.cs" Link="WorldForge\Algorithms\VoronoiDiagram.cs" />
+    <Compile Include="..\WorldForge\Algorithms\CellularAutomata.cs" Link="WorldForge\Algorithms\CellularAutomata.cs" />
+    <Compile Include="..\WorldForge\Algorithms\FlowField.cs" Link="WorldForge\Algorithms\FlowField.cs" />
+    <Compile Include="..\WorldForge\Config\GeneratorConfig.cs" Link="WorldForge\Config\GeneratorConfig.cs" />
+    <Compile Include="..\WorldForge\Core\HeightmapGenerator.cs" Link="WorldForge\Core\HeightmapGenerator.cs" />
+    <Compile Include="..\WorldForge\Core\ContinentGenerator.cs" Link="WorldForge\Core\ContinentGenerator.cs" />
+    <Compile Include="..\WorldForge\Core\MountainChainGenerator.cs" Link="WorldForge\Core\MountainChainGenerator.cs" />
+    <Compile Include="..\WorldForge\Core\BiomeMapper.cs" Link="WorldForge\Core\BiomeMapper.cs" />
+    <Compile Include="..\WorldForge\Core\RiverGenerator.cs" Link="WorldForge\Core\RiverGenerator.cs" />
+    <Compile Include="..\OceanBox\Ecosystem\OceanGrid.cs" Link="OceanBox\Ecosystem\OceanGrid.cs" />
+    <Compile Include="..\OceanBox\Ecosystem\NPZDParams.cs" Link="OceanBox\Ecosystem\NPZDParams.cs" />
+    <Compile Include="..\OceanBox\Ecosystem\NPZDSimulator.cs" Link="OceanBox\Ecosystem\NPZDSimulator.cs" />
+    <Compile Include="..\OceanBox\Core\TradeRouteManager.cs" Link="OceanBox\Core\TradeRouteManager.cs" />
+    <Compile Include="..\OceanBox\Utils\OceanPathfinding.cs" Link="OceanBox\Utils\OceanPathfinding.cs" />
+    <Compile Include="..\OceanBox\Powers\TsunamiPower.cs" Link="OceanBox\Powers\TsunamiPower.cs" />
+  </ItemGroup>
+</Project>

@@ -43,10 +43,50 @@ namespace WorldForge.Config
         public float TemperatureBias { get; set; } = 0f;
         public float MoistureBias { get; set; } = 0f;
 
+        // --- Wind and moisture ---
+        /// <summary>
+        /// Prevailing wind direction in degrees (0 = east, 90 = north, 180 = west, 270 = south).
+        /// Default 180 = westerly winds (west-to-east), creating rain shadows on east side of mountains.
+        /// </summary>
+        public float WindDirection { get; set; } = 180f;
+        /// <summary>
+        /// How strongly moisture decays over land as wind sweeps across it.
+        /// Higher values create drier interiors.
+        /// </summary>
+        public float WindMoistureDecay { get; set; } = 0.03f;
+        /// <summary>
+        /// How much moisture is dumped on the windward side of mountains (orographic lift).
+        /// </summary>
+        public float OrographicLiftStrength { get; set; } = 0.4f;
+        /// <summary>
+        /// How sharply moisture drops on the leeward side of mountains (rain shadow).
+        /// </summary>
+        public float RainShadowStrength { get; set; } = 0.6f;
+
         // --- Civilization placement ---
         public bool PlaceCivilizations { get; set; } = false;
         public int CivilizationCount { get; set; } = 4;
         public float MinCivDistance { get; set; } = 40f;
+
+        // --- Cross-mod world sliders ---
+        public float CivilizationDensity { get; set; } = 0.6f;
+        public float ChaosLevel { get; set; } = 0.4f;
+        public float OceanHealth { get; set; } = 0.7f;
+        public float ResourceScarcity { get; set; } = 0.5f;
+        public float NavalImportance { get; set; } = 0.6f;
+        public float HazardFrequency { get; set; } = 0.3f;
+
+        // --- History and world prelude ---
+        public int HistoryYears { get; set; } = 300;
+        public float RuinsDensity { get; set; } = 0.6f;
+        public int ArtifactCount { get; set; } = 12;
+        public bool HistoryContinues { get; set; } = false;
+
+        // --- OceanBox export knobs ---
+        public bool SeedOceanNutrients { get; set; } = true;
+        public bool GenerateCoralReefs { get; set; } = true;
+        public bool GenerateTrenches { get; set; } = true;
+        public bool SpawnInitialFishBiomass { get; set; } = true;
 
         // --- Height thresholds for tile type mapping ---
         public float DeepOceanThreshold { get; set; } = 0.25f;

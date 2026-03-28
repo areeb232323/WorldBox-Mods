@@ -8,7 +8,7 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
-$ModsDir = "$WorldBoxPath\worldbox_Data\StreamingAssets\mods"
+$ModsDir = "$WorldBoxPath\Mods"
 
 Write-Host "=== WorldBoxMods Build ===" -ForegroundColor Cyan
 

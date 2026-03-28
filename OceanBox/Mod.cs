@@ -1,36 +1,74 @@
+using System;
+using System.IO;
+using HarmonyLib;
+using NeoModLoader.api;
+using NeoModLoader.General;
+using OceanBox.Config;
+using OceanBox.Core;
+using OceanBox.Registration;
+using OceanBox.UI;
 using UnityEngine;
 
 namespace OceanBox
 {
-    /// <summary>
-    /// OceanBox mod entry point for NeoModLoader.
-    /// Registers ocean content systems: sea creatures, ships, trade, warfare, and god powers.
-    /// </summary>
-    // [ModEntry] — uncomment when NML references are added
-    public class Mod : MonoBehaviour
+    public class Mod : BasicMod<Mod>
     {
-        private static Mod _instance;
+        internal static OceanBoxConfig Config { get; private set; }
+        internal static Harmony HarmonyInstance { get; private set; }
+        internal static string ConfigPath { get; private set; }
 
-        public static Mod Instance => _instance;
-
-        public void OnLoad()
+        protected override void OnModLoad()
         {
-            _instance = this;
+            ConfigPath = Path.Combine(Application.persistentDataPath, "oceanbox_config.json");
+            Config = OceanBoxConfig.Load(ConfigPath);
 
-            Debug.Log("[OceanBox] Loading OceanBox v0.1.0...");
+            HarmonyInstance = new Harmony("Aymaan.OceanBox");
+            HarmonyInstance.PatchAll();
 
-            // TODO: Initialize ocean systems
-            // OceanManager.Initialize();
-            // TradeRouteManager.Initialize();
-            // PowerRegistrar.RegisterAllPowers();
-            // OceanBoxTab.Initialize();
+            // Register custom actors (must happen before powers that reference them)
+            CreatureRegistration.RegisterAll();
+            ShipRegistration.RegisterAll();
 
-            Debug.Log("[OceanBox] OceanBox loaded successfully!");
-        }
+            // Register god powers and UI buttons
+            PowerRegistration.RegisterAll();
 
-        public void Reload()
-        {
-            Debug.Log("[OceanBox] Configuration reloaded.");
+            // Create the config window (persistent across scenes)
+            var configObj = new GameObject("OceanBox_ConfigWindow");
+            UnityEngine.Object.DontDestroyOnLoad(configObj);
+            var configWindow = configObj.AddComponent<ConfigWindow>();
+
+            // Register config button as a god power
+            try
+            {
+                var configPower = new GodPower();
+                configPower.id = "oceanbox_config";
+                configPower.name = "OceanBox Hub";
+
+                configPower.rank = PowerRank.Rank0_free;
+                configPower.path_icon = "iconOptions";
+                configPower.click_power_action = (WorldTile pTile, GodPower pPower) =>
+                {
+                    configWindow.Toggle();
+                    return false;
+                };
+                AssetManager.powers.add(configPower);
+
+                var tab = PowerButtonCreator.GetTab("oceanbox") ?? PowerButtonCreator.GetTab("other");
+                if (tab != null)
+                {
+                    var sprite = SpriteTextureLoader.getSprite("ui/Icons/iconOptions");
+                    PowerButtonCreator.CreateGodPowerButton("oceanbox_config", sprite, tab.transform);
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.LogWarning($"[OceanBox] Could not create config button: {ex.Message}");
+            }
+
+            // Initialize the ocean manager
+            OceanManager.Instance.Initialize();
+
+            LogInfo("OceanBox v1.0.0 loaded successfully!");
         }
     }
 }

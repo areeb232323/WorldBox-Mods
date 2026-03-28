@@ -20,6 +20,7 @@ namespace OceanBox.Entities.Ships
 
         public float AttackDamage { get; set; }
         public float Plunder { get; set; }
+        public float LastDeliveredPlunder { get; private set; }
         public int CoveX { get; set; }
         public int CoveY { get; set; }
         public PirateAction Action { get; set; }
@@ -27,6 +28,7 @@ namespace OceanBox.Entities.Ships
         private int _targetX, _targetY;
         private int _raidTimer;
         private int _attackCooldown;
+        private int _pathRecalcTimer;
         private Random _rng;
 
         public PirateShip(int coveX, int coveY, int seed)
@@ -82,6 +84,8 @@ namespace OceanBox.Entities.Ships
             _targetX = x;
             _targetY = y;
             Action = PirateAction.Hunting;
+            SetPathTo(x, y);
+            _pathRecalcTimer = 0;
         }
 
         /// <summary>
@@ -92,69 +96,156 @@ namespace OceanBox.Entities.Ships
             _targetX = cityX;
             _targetY = cityY;
             Action = PirateAction.Raiding;
+            SetPathTo(cityX, cityY);
+            _pathRecalcTimer = 0;
         }
 
         private void Lurk()
         {
-            // Wander near cove, scanning for targets
+            // Wander near cove, checking water tiles
             int dx = _rng.Next(-1, 2);
             int dy = _rng.Next(-1, 2);
-            float dist = WorldBoxMods.Shared.MathUtils.Distance(TileX + dx, TileY + dy, CoveX, CoveY);
+            int newX = TileX + dx;
+            int newY = TileY + dy;
+            float dist = WorldBoxMods.Shared.MathUtils.Distance(newX, newY, CoveX, CoveY);
             if (dist < 25)
             {
-                TileX += dx;
-                TileY += dy;
+                if (World.world != null)
+                {
+                    var tile = World.world.GetTile(newX, newY);
+                    if (tile != null && tile.Type.ocean)
+                    {
+                        TileX = newX;
+                        TileY = newY;
+                        SyncActorPosition();
+                    }
+                }
             }
-
-            // TODO: Scan for nearby trade ships or fishing boats via OceanManager
-            // If found, call SetHuntTarget()
         }
 
         private void Hunt()
         {
-            int dx = Math.Sign(_targetX - TileX);
-            int dy = Math.Sign(_targetY - TileY);
-            TileX += dx;
-            TileY += dy;
+            _pathRecalcTimer++;
+
+            // Recalculate path periodically (moving target)
+            if (_pathRecalcTimer > 15 || IsPathComplete())
+            {
+                SetPathTo(_targetX, _targetY);
+                _pathRecalcTimer = 0;
+            }
+
+            if (!FollowPath())
+                MoveToward(_targetX, _targetY);
 
             int dist = Math.Abs(TileX - _targetX) + Math.Abs(TileY - _targetY);
             if (dist <= 2 && _attackCooldown <= 0)
             {
-                // TODO: Attack target ship, steal cargo
+                // Attack nearby target ship
+                var manager = Core.OceanManager.Instance;
+                if (manager != null)
+                {
+                    var target = FindNearestTargetShip(manager);
+                    if (target != null)
+                    {
+                        target.TakeDamage(AttackDamage);
+                        Plunder += 5f;
+                    }
+                }
                 _attackCooldown = 6;
-                Plunder += 5f;
             }
 
-            // If cargo full or target destroyed, retreat
             if (Plunder >= CargoCapacity)
+            {
                 Action = PirateAction.Retreating;
+                SetPathTo(CoveX, CoveY);
+                _pathRecalcTimer = 0;
+            }
+        }
+
+        private ShipBase FindNearestTargetShip(Core.OceanManager manager)
+        {
+            ShipBase best = null;
+            float bestDist = 5f * 5f;
+
+            if (manager.Trade != null)
+            {
+                foreach (var ship in manager.Trade.TradeShips)
+                {
+                    if (ship.CurrentState == ShipState.Sinking) continue;
+                    float d = WorldBoxMods.Shared.MathUtils.DistanceSquared(TileX, TileY, ship.TileX, ship.TileY);
+                    if (d < bestDist) { bestDist = d; best = ship; }
+                }
+            }
+            if (manager.Fishing != null)
+            {
+                foreach (var boat in manager.Fishing.FishingBoats)
+                {
+                    if (boat.CurrentState == ShipState.Sinking || boat.CurrentState == ShipState.Docked) continue;
+                    float d = WorldBoxMods.Shared.MathUtils.DistanceSquared(TileX, TileY, boat.TileX, boat.TileY);
+                    if (d < bestDist) { bestDist = d; best = boat; }
+                }
+            }
+            return best;
         }
 
         private void Raid()
         {
-            int dx = Math.Sign(_targetX - TileX);
-            int dy = Math.Sign(_targetY - TileY);
-            TileX += dx;
-            TileY += dy;
+            _pathRecalcTimer++;
+
+            if (!FollowPath())
+            {
+                if (_pathRecalcTimer > 30 || IsPathComplete())
+                {
+                    SetPathTo(_targetX, _targetY);
+                    _pathRecalcTimer = 0;
+                }
+                if (IsPathComplete())
+                    MoveToward(_targetX, _targetY);
+            }
 
             if (Math.Abs(TileX - _targetX) <= 3 && Math.Abs(TileY - _targetY) <= 3)
             {
                 Action = PirateAction.Plundering;
                 _raidTimer = 20;
-                // TODO: Damage coastal buildings, steal city resources
+
+                // Steal resources from the nearest city
+                if (World.world != null)
+                {
+                    foreach (City city in World.world.cities.list)
+                    {
+                        var tile = city.getTile();
+                        if (tile == null) continue;
+                        float dist = WorldBoxMods.Shared.MathUtils.DistanceSquared(
+                            TileX, TileY, tile.x, tile.y);
+                        if (dist < 10f * 10f)
+                        {
+                            city.takeResource("gold", 20);
+                            Plunder += 20f;
+                            break;
+                        }
+                    }
+                }
             }
         }
 
         private void Retreat()
         {
-            int dx = Math.Sign(CoveX - TileX);
-            int dy = Math.Sign(CoveY - TileY);
-            TileX += dx;
-            TileY += dy;
+            _pathRecalcTimer++;
+
+            if (!FollowPath())
+            {
+                if (_pathRecalcTimer > 30 || IsPathComplete())
+                {
+                    SetPathTo(CoveX, CoveY);
+                    _pathRecalcTimer = 0;
+                }
+                if (IsPathComplete())
+                    MoveToward(CoveX, CoveY);
+            }
 
             if (Math.Abs(TileX - CoveX) <= 2 && Math.Abs(TileY - CoveY) <= 2)
             {
-                // Arrived at cove, deposit plunder
+                LastDeliveredPlunder = Plunder;
                 Plunder = 0;
                 Health = Math.Min(MaxHealth, Health + MaxHealth * 0.3f);
                 Action = PirateAction.Lurking;
@@ -164,8 +255,19 @@ namespace OceanBox.Entities.Ships
         public override void TakeDamage(float amount)
         {
             base.TakeDamage(amount);
-            if (Health < MaxHealth * 0.3f)
+            if (Health > 0 && Health < MaxHealth * 0.3f)
+            {
                 Action = PirateAction.Retreating;
+                SetPathTo(CoveX, CoveY);
+                _pathRecalcTimer = 0;
+            }
+        }
+
+        public float ConsumeDeliveredPlunder()
+        {
+            float delivered = LastDeliveredPlunder;
+            LastDeliveredPlunder = 0f;
+            return delivered;
         }
     }
 }

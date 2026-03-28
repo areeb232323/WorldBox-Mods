@@ -3,8 +3,16 @@
     <TargetFramework>net48</TargetFramework>
     <LangVersion>9.0</LangVersion>
     <Nullable>disable</Nullable>
-    <WorldBoxPath>C:\Program Files (x86)\Steam\steamapps\common\WorldBox</WorldBoxPath>
-    <ManagedPath>$(WorldBoxPath)\WorldBox_Data\Managed</ManagedPath>
+
+    <!-- WorldBox path: override via environment variable WORLDBOX_PATH or MSBuild property -->
+    <WorldBoxPath Condition="'$(WorldBoxPath)' == ''">$(WORLDBOX_PATH)</WorldBoxPath>
+    <WorldBoxPath Condition="'$(WorldBoxPath)' == ''">C:\Program Files (x86)\Steam\steamapps\common\WorldBox</WorldBoxPath>
+
+    <ManagedPath>$(WorldBoxPath)\worldbox_Data\Managed</ManagedPath>
+    <NMLPath>$(WorldBoxPath)\worldbox_Data\StreamingAssets\mods\NML</NMLPath>
+    <NMLModsPath>$(WorldBoxPath)\worldbox_Data\StreamingAssets\mods</NMLModsPath>
+    <ModsPath>$(WorldBoxPath)\Mods</ModsPath>
+
     <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
     <GenerateAssemblyInfo>false</GenerateAssemblyInfo>
   </PropertyGroup>

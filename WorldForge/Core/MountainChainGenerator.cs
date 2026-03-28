@@ -23,14 +23,29 @@ namespace WorldForge.Core
 
         /// <summary>
         /// Applies mountain chains to a heightmap along Voronoi plate boundaries.
+        /// Uses plate velocity vectors to distinguish convergent boundaries (mountains)
+        /// from divergent boundaries (rifts/trenches). Falls back to uniform treatment
+        /// if plate data is unavailable.
         /// </summary>
         /// <param name="heightmap">Existing heightmap to modify in-place</param>
         /// <param name="plateBoundaries">Boolean map of plate boundary tiles</param>
-        public void ApplyMountains(float[,] heightmap, bool[,] plateBoundaries)
+        /// <param name="plateMap">Voronoi cell map (plate ID per tile), optional</param>
+        /// <param name="plateVelocityX">Per-plate X velocity, optional</param>
+        /// <param name="plateVelocityY">Per-plate Y velocity, optional</param>
+        public void ApplyMountains(float[,] heightmap, bool[,] plateBoundaries,
+                                    int[,] plateMap = null, float[] plateVelocityX = null,
+                                    float[] plateVelocityY = null)
         {
             int width = heightmap.GetLength(0);
             int height = heightmap.GetLength(1);
             float mountainWidth = _config.MountainWidth;
+            bool hasPlateData = plateMap != null && plateVelocityX != null && plateVelocityY != null;
+
+            // Pre-compute convergence map at boundary tiles if plate data is available
+            // Positive = convergent (plates moving toward each other), negative = divergent
+            float[,] convergence = null;
+            if (hasPlateData)
+                convergence = ComputeConvergenceMap(plateBoundaries, plateMap, plateVelocityX, plateVelocityY);
 
             // Compute distance from each land tile to the nearest plate boundary
             var boundaryDistance = ComputeBoundaryDistance(plateBoundaries, (int)mountainWidth + 2);
@@ -45,6 +60,26 @@ namespace WorldForge.Core
                     float dist = boundaryDistance[x, y];
                     if (dist > mountainWidth) continue;
 
+                    // Check convergence: skip mountains at divergent boundaries
+                    float convergenceFactor = 1f;
+                    if (convergence != null)
+                    {
+                        // Find the nearest boundary tile to get its convergence value
+                        float nearestConv = GetNearestBoundaryConvergence(
+                            convergence, plateBoundaries, x, y, (int)mountainWidth + 2);
+
+                        if (nearestConv < -0.1f)
+                        {
+                            // Divergent boundary: create rift (lower terrain slightly)
+                            float riftDepth = Math.Abs(nearestConv) * 0.15f * (1f - dist / mountainWidth);
+                            heightmap[x, y] = Math.Max(0f, heightmap[x, y] - riftDepth);
+                            continue;
+                        }
+
+                        // Scale mountain height by convergence strength
+                        convergenceFactor = Math.Max(0.2f, Math.Min(1.5f, nearestConv + 0.5f));
+                    }
+
                     // Mountain profile: highest at boundary, tapering outward
                     float profile = 1f - (dist / mountainWidth);
                     profile = profile * profile; // Quadratic falloff for steep peaks
@@ -58,10 +93,93 @@ namespace WorldForge.Core
                     if (densityNoise < (1f - _config.MountainDensity * 2f))
                         continue;
 
-                    float elevation = profile * chainNoise * _config.MountainHeight;
+                    float elevation = profile * chainNoise * _config.MountainHeight * convergenceFactor;
                     heightmap[x, y] = Math.Min(1f, heightmap[x, y] + elevation * 0.4f);
                 }
             }
+        }
+
+        /// <summary>
+        /// Computes the convergence value at each plate boundary tile.
+        /// Positive values = plates converging (collision → mountains),
+        /// negative = plates diverging (spreading → rifts/trenches).
+        /// </summary>
+        private float[,] ComputeConvergenceMap(bool[,] boundaries, int[,] plateMap,
+                                                 float[] velX, float[] velY)
+        {
+            int width = boundaries.GetLength(0);
+            int height = boundaries.GetLength(1);
+            var conv = new float[width, height];
+            int[] dx = { -1, 0, 1, 0 };
+            int[] dy = { 0, -1, 0, 1 };
+
+            for (int x = 0; x < width; x++)
+            {
+                for (int y = 0; y < height; y++)
+                {
+                    if (!boundaries[x, y]) continue;
+
+                    int plateA = plateMap[x, y];
+
+                    // Find an adjacent cell belonging to a different plate
+                    for (int d = 0; d < 4; d++)
+                    {
+                        int nx = x + dx[d];
+                        int ny = y + dy[d];
+                        if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
+
+                        int plateB = plateMap[nx, ny];
+                        if (plateB == plateA) continue;
+                        if (plateA >= velX.Length || plateB >= velX.Length) continue;
+
+                        // Boundary normal points from A toward B
+                        float bnx = nx - x;
+                        float bny = ny - y;
+
+                        // Relative velocity of plate A toward plate B
+                        float relVX = velX[plateA] - velX[plateB];
+                        float relVY = velY[plateA] - velY[plateB];
+
+                        // Dot product: positive = convergent, negative = divergent
+                        conv[x, y] = relVX * bnx + relVY * bny;
+                        break; // Use first neighbor from a different plate
+                    }
+                }
+            }
+
+            return conv;
+        }
+
+        /// <summary>
+        /// Finds the convergence value of the nearest boundary tile within a radius.
+        /// </summary>
+        private float GetNearestBoundaryConvergence(float[,] convergence, bool[,] boundaries,
+                                                      int cx, int cy, int maxDist)
+        {
+            int width = boundaries.GetLength(0);
+            int height = boundaries.GetLength(1);
+
+            if (boundaries[cx, cy])
+                return convergence[cx, cy];
+
+            // Simple spiral search for nearest boundary
+            for (int r = 1; r <= maxDist; r++)
+            {
+                for (int dx = -r; dx <= r; dx++)
+                {
+                    for (int dy = -r; dy <= r; dy++)
+                    {
+                        if (Math.Abs(dx) != r && Math.Abs(dy) != r) continue; // Only check perimeter
+                        int nx = cx + dx;
+                        int ny = cy + dy;
+                        if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
+                        if (boundaries[nx, ny])
+                            return convergence[nx, ny];
+                    }
+                }
+            }
+
+            return 0f; // No boundary found nearby — neutral
         }
 
         /// <summary>

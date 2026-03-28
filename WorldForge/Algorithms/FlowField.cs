@@ -15,6 +15,68 @@ namespace WorldForge.Algorithms
         /// </summary>
         private static readonly int[] DX = { -1, 0, 1, -1, 1, -1, 0, 1 };
         private static readonly int[] DY = { -1, -1, -1, 0, 0, 1, 1, 1 };
+    
+        /// <summary>
+        /// Fills inland depressions (sinks/pits) in a heightmap so that all cells
+        /// drain to the map edge. Uses the priority-flood algorithm:
+        /// seed all edge cells into a min-heap, then greedily flood inward,
+        /// raising any cell that is lower than the current flood level.
+        /// Must be called before ComputeFlowAccumulation to prevent dead-end rivers.
+        /// </summary>
+        public static float[,] FillSinks(float[,] heightmap)
+        {
+            int width = heightmap.GetLength(0);
+            int height = heightmap.GetLength(1);
+
+            // Copy so we don't mutate the original
+            var filled = new float[width, height];
+            Array.Copy(heightmap, filled, heightmap.Length);
+
+            var visited = new bool[width, height];
+
+            // Priority queue using SortedSet with unique keys
+            // We use a tuple (elevation, unique-id, x, y) to avoid collisions
+            var pq = new SortedSet<(float h, int id, int x, int y)>();
+            int nextId = 0;
+
+            // Seed all edge cells
+            for (int x = 0; x < width; x++)
+            {
+                for (int y = 0; y < height; y++)
+                {
+                    if (x == 0 || x == width - 1 || y == 0 || y == height - 1)
+                    {
+                        pq.Add((filled[x, y], nextId++, x, y));
+                        visited[x, y] = true;
+                    }
+                }
+            }
+
+            // Flood inward from edges
+            while (pq.Count > 0)
+            {
+                var (ch, _, cx, cy) = pq.Min;
+                pq.Remove(pq.Min);
+
+                for (int d = 0; d < 8; d++)
+                {
+                    int nx = cx + DX[d];
+                    int ny = cy + DY[d];
+                    if (nx < 0 || nx >= width || ny < 0 || ny >= height) continue;
+                    if (visited[nx, ny]) continue;
+
+                    visited[nx, ny] = true;
+
+                    // If neighbor is lower than current flood level, raise it
+                    if (filled[nx, ny] < ch)
+                        filled[nx, ny] = ch + 1e-5f; // Tiny epsilon to ensure drainage direction
+
+                    pq.Add((filled[nx, ny], nextId++, nx, ny));
+                }
+            }
+
+            return filled;
+        }
 
         /// <summary>
         /// Computes the flow accumulation map from a heightmap.

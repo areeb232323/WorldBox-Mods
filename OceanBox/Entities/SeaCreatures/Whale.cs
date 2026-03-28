@@ -5,7 +5,7 @@ namespace OceanBox.Entities.SeaCreatures
     /// <summary>
     /// Large, peaceful sea creature that migrates across oceans in long sweeping paths.
     /// Whales are ambient wildlife that add life to the oceans. They avoid ships
-    /// and flee from predators. Killing a whale angers nature (potential trait effect).
+    /// and flee from predators.
     /// </summary>
     public class Whale : SeaCreatureBase
     {
@@ -51,7 +51,6 @@ namespace OceanBox.Entities.SeaCreatures
 
         private void Migrate()
         {
-            // Move toward migration target
             int dx = Math.Sign(_migrationTargetX - TileX);
             int dy = Math.Sign(_migrationTargetY - TileY);
 
@@ -64,13 +63,15 @@ namespace OceanBox.Entities.SeaCreatures
                 dy = Math.Sign(dy);
             }
 
-            if (CanMoveTo(TileX + dx, TileY + dy))
+            int newX = TileX + dx;
+            int newY = TileY + dy;
+            if (CanMoveTo(newX, newY))
             {
-                TileX += dx;
-                TileY += dy;
+                TileX = newX;
+                TileY = newY;
+                SyncActorPosition();
             }
 
-            // Check if reached target
             if (Math.Abs(TileX - _migrationTargetX) < 5 && Math.Abs(TileY - _migrationTargetY) < 5)
             {
                 CurrentState = AIState.Idle;
@@ -80,13 +81,15 @@ namespace OceanBox.Entities.SeaCreatures
 
         private void Flee()
         {
-            // Move in random direction quickly
             int dx = _rng.Next(-1, 2) * 2;
             int dy = _rng.Next(-1, 2) * 2;
-            if (CanMoveTo(TileX + dx, TileY + dy))
+            int newX = TileX + dx;
+            int newY = TileY + dy;
+            if (CanMoveTo(newX, newY))
             {
-                TileX += dx;
-                TileY += dy;
+                TileX = newX;
+                TileY = newY;
+                SyncActorPosition();
             }
 
             if (_rng.NextDouble() < 0.05)
@@ -98,9 +101,15 @@ namespace OceanBox.Entities.SeaCreatures
 
         private void PickNewMigrationTarget()
         {
-            // Pick a distant target across the ocean
             _migrationTargetX = TileX + _rng.Next(-100, 101);
             _migrationTargetY = TileY + _rng.Next(-100, 101);
+
+            // Clamp to map bounds
+            if (World.world != null)
+            {
+                _migrationTargetX = Math.Max(0, Math.Min(MapBox.width - 1, _migrationTargetX));
+                _migrationTargetY = Math.Max(0, Math.Min(MapBox.height - 1, _migrationTargetY));
+            }
         }
     }
 }
